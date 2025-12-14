@@ -1,0 +1,1639 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PMT Mobile — Sesizări (Prototip)</title>
+
+  <!-- Leaflet (hartă reală) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    :root{
+      --pmt-blue:#0b3c5d;
+      --pmt-gold:#d4af37;
+      --bg:#070b14;
+      --card:#0f1626;
+      --card2:#0c1220;
+      --text:#eef3ff;
+      --muted:#aebad9;
+      --border:rgba(255,255,255,.10);
+      --shadow: 0 18px 60px rgba(0,0,0,.45);
+      --radius:18px;
+      --radius2:26px;
+      --ring:0 0 0 4px rgba(212,175,55,.18);
+      --ok:#49e29a;
+      --warn:#ffd166;
+      --bad:#ff5b6e;
+      --accent:#6aa6ff;
+      --font: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:var(--font);
+      background:
+        radial-gradient(900px 700px at 15% 0%, rgba(106,166,255,.18), transparent 60%),
+        radial-gradient(900px 700px at 85% 20%, rgba(212,175,55,.12), transparent 60%),
+        radial-gradient(900px 800px at 50% 95%, rgba(73,226,154,.10), transparent 60%),
+        var(--bg);
+      color:var(--text);
+      min-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:22px 14px;
+    }
+
+    .phone{
+      width:min(420px, 96vw);
+      height:min(860px, 92vh);
+      border-radius: 44px;
+      background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03));
+      border:1px solid rgba(255,255,255,.10);
+      box-shadow: var(--shadow);
+      position:relative;
+      overflow:hidden;
+    }
+    .bezel{
+      position:absolute; inset:0;
+      border-radius:44px;
+      box-shadow: inset 0 0 0 10px rgba(0,0,0,.35);
+      pointer-events:none;
+    }
+    .statusbar{
+      height:54px;
+      padding:14px 18px 0;
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      font-size:12px;
+      color:rgba(255,255,255,.85);
+      pointer-events:none;
+    }
+    .pill-icons{display:flex; gap:8px; align-items:center; opacity:.9;}
+    .dotIcon{width:6px;height:6px;border-radius:99px;background:rgba(255,255,255,.7)}
+    .battery{
+      width:26px;height:12px;border-radius:3px;border:1px solid rgba(255,255,255,.7);
+      position:relative; margin-left:6px;
+    }
+    .battery:after{
+      content:""; position:absolute; right:-3px; top:3px; width:2px;height:6px;
+      background:rgba(255,255,255,.7); border-radius:2px;
+    }
+    .battery .lvl{
+      position:absolute; left:2px; top:2px; bottom:2px;
+      width:70%;
+      border-radius:2px;
+      background: rgba(73,226,154,.95);
+    }
+
+    .app{
+      position:absolute; inset:54px 0 0 0;
+      display:flex;
+      flex-direction:column;
+      background:
+        radial-gradient(600px 400px at 30% 0%, rgba(106,166,255,.16), transparent 60%),
+        radial-gradient(600px 400px at 80% 30%, rgba(212,175,55,.10), transparent 60%),
+        rgba(0,0,0,.10);
+    }
+
+    .topbar{
+      padding:14px 16px 10px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+    }
+    .brand{display:flex; align-items:center; gap:10px;}
+    .logo{
+      width:38px;height:38px;border-radius:14px;
+      background: linear-gradient(135deg, rgba(11,60,93,.9), rgba(212,175,55,.85));
+      border:1px solid rgba(255,255,255,.14);
+      display:flex; align-items:center; justify-content:center;
+      box-shadow: 0 14px 34px rgba(0,0,0,.35);
+      overflow:hidden;
+    }
+    .logo span{
+      font-weight:900;
+      color:#07121f;
+      background: rgba(255,255,255,.82);
+      padding:4px 7px;
+      border-radius:10px;
+      border:1px solid rgba(255,255,255,.30);
+      font-size:12px;
+      letter-spacing:.2px;
+    }
+    .brandText{line-height:1.1;}
+    .brandText strong{display:block;font-size:13px; letter-spacing:.2px}
+    .brandText small{display:block;color:var(--muted); font-size:11px}
+
+    .iconBtn{
+      appearance:none;
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      color:var(--text);
+      width:40px;height:40px;
+      border-radius:14px;
+      cursor:pointer;
+      display:grid; place-items:center;
+      transition: transform .08s ease, background .15s ease, border-color .15s ease;
+      position:relative;
+    }
+    .iconBtn:hover{background: rgba(255,255,255,.10)}
+    .iconBtn:active{transform: translateY(1px)}
+    .badge{
+      position:absolute;
+      right:-6px; top:-6px;
+      background: var(--bad);
+      color:white;
+      font-size:11px;
+      font-weight:800;
+      border-radius:999px;
+      padding:2px 6px;
+      border:1px solid rgba(255,255,255,.16);
+      box-shadow: 0 10px 30px rgba(0,0,0,.35);
+      display:none;
+    }
+
+    .main{
+      flex:1;
+      padding: 4px 14px 96px;
+      overflow:auto;
+      scroll-behavior:smooth;
+    }
+    .main::-webkit-scrollbar{width:8px}
+    .main::-webkit-scrollbar-thumb{background: rgba(255,255,255,.12); border-radius:99px}
+
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03));
+      border:1px solid rgba(255,255,255,.10);
+      border-radius: var(--radius2);
+      box-shadow: 0 14px 46px rgba(0,0,0,.35);
+      overflow:hidden;
+    }
+    .card + .card{margin-top:12px}
+    .cardHeader{
+      padding:14px 14px;
+      border-bottom:1px solid rgba(255,255,255,.10);
+      background: rgba(0,0,0,.16);
+      display:flex; align-items:center; justify-content:space-between; gap:10px;
+    }
+    .cardHeader h2{margin:0;font-size:14px;letter-spacing:.2px}
+    .cardHeader .sub{color:var(--muted); font-size:12px}
+    .cardBody{padding:14px}
+
+    .kpis{
+      display:grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap:10px;
+    }
+    .kpi{
+      padding:12px;
+      border-radius: var(--radius);
+      border:1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.04);
+    }
+    .kpi .lbl{color:var(--muted); font-size:11px}
+    .kpi .val{font-weight:900; font-size:18px; margin-top:6px}
+    .kpi .hint{color:var(--muted); font-size:11px; margin-top:4px}
+
+    .row{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+    .row1{display:grid; grid-template-columns:1fr; gap:10px}
+    label{display:block; font-size:11px; color:var(--muted); margin:0 0 6px}
+    input, select, textarea{
+      width:100%;
+      border-radius: 16px;
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.25);
+      color:var(--text);
+      padding:12px 12px;
+      outline:none;
+      transition: box-shadow .12s ease, border-color .12s ease, background .12s ease;
+      font-size:13px;
+    }
+    textarea{min-height:112px; resize:vertical}
+    input:focus, select:focus, textarea:focus{
+      border-color: rgba(212,175,55,.55);
+      box-shadow: var(--ring);
+      background: rgba(0,0,0,.30);
+    }
+    .help{color:var(--muted); font-size:11px; line-height:1.35; margin-top:8px}
+
+    .btn{
+      appearance:none;
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      color:var(--text);
+      padding:12px 14px;
+      border-radius: 999px;
+      cursor:pointer;
+      font-weight:800;
+      font-size:12px;
+      letter-spacing:.2px;
+      transition: transform .08s ease, background .15s ease, border-color .15s ease;
+    }
+    .btn:hover{background: rgba(255,255,255,.10)}
+    .btn:active{transform: translateY(1px)}
+    .btn.primary{
+      border-color: rgba(212,175,55,.55);
+      background: linear-gradient(135deg, rgba(212,175,55,.95), rgba(212,175,55,.40));
+      color:#1a1406;
+      box-shadow: 0 14px 40px rgba(212,175,55,.18);
+    }
+    .btn.blue{
+      border-color: rgba(106,166,255,.55);
+      background: linear-gradient(135deg, rgba(106,166,255,.95), rgba(106,166,255,.40));
+      color:#051122;
+      box-shadow: 0 14px 40px rgba(106,166,255,.18);
+    }
+    .btn.good{
+      border-color: rgba(73,226,154,.55);
+      background: linear-gradient(135deg, rgba(73,226,154,.95), rgba(73,226,154,.40));
+      color:#061b12;
+      box-shadow: 0 14px 40px rgba(73,226,154,.16);
+    }
+    .btn.ghost{background: transparent}
+
+    .actions{display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end; margin-top:12px}
+    .chipRow{display:flex; gap:8px; flex-wrap:wrap}
+    .chip{
+      padding:8px 10px;
+      border-radius: 999px;
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.04);
+      color:var(--muted);
+      font-size:11px;
+      cursor:pointer;
+      user-select:none;
+    }
+    .chip.active{
+      background: rgba(212,175,55,.16);
+      border-color: rgba(212,175,55,.32);
+      color: #ffe7a8;
+    }
+
+    .list{display:grid; gap:10px;}
+    .ticket{
+      padding:12px;
+      border-radius: var(--radius2);
+      border:1px solid rgba(255,255,255,.10);
+      background: rgba(0,0,0,.14);
+      cursor:pointer;
+      transition: transform .10s ease, background .15s ease, border-color .15s ease;
+    }
+    .ticket:hover{background: rgba(255,255,255,.06)}
+    .ticket:active{transform: translateY(1px)}
+    .ticketTop{display:flex; align-items:flex-start; justify-content:space-between; gap:10px;}
+    .ticketTop strong{font-size:12px}
+    .ticketMeta{color:var(--muted); font-size:11px; margin-top:6px; line-height:1.35}
+    .status{
+      display:inline-flex; align-items:center; gap:8px;
+      font-weight:900; font-size:11px;
+      padding:7px 10px;
+      border-radius: 999px;
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.04);
+      white-space:nowrap;
+    }
+    .dot{width:8px;height:8px;border-radius:99px;background:rgba(255,255,255,.35)}
+    .s-open .dot{background: var(--accent)}
+    .s-progress .dot{background: var(--warn)}
+    .s-done .dot{background: var(--ok)}
+    .s-rejected .dot{background: var(--bad)}
+
+    .nav{
+      position:absolute; left:0; right:0; bottom:0;
+      padding:10px 12px 18px;
+      background: linear-gradient(180deg, transparent, rgba(0,0,0,.45));
+      backdrop-filter: blur(10px);
+    }
+    .navBar{
+      display:grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap:8px;
+      border-radius: 22px;
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(12,18,32,.78);
+      padding:8px;
+      box-shadow: 0 20px 70px rgba(0,0,0,.45);
+    }
+    .tab{
+      border:1px solid transparent;
+      background: transparent;
+      color: rgba(255,255,255,.85);
+      border-radius: 18px;
+      padding:10px 8px;
+      cursor:pointer;
+      font-weight:800;
+      font-size:10px;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      gap:6px;
+      transition: background .15s ease, border-color .15s ease;
+    }
+    .tab.active{
+      background: rgba(212,175,55,.16);
+      border-color: rgba(212,175,55,.30);
+      color:#ffe7a8;
+    }
+    .ico{font-size:16px; line-height:1}
+
+    .screen{display:none; animation: fadeUp .18s ease}
+    .screen.active{display:block}
+    @keyframes fadeUp{
+      from{opacity:.0; transform: translateY(6px)}
+      to{opacity:1; transform: translateY(0)}
+    }
+
+    .modalWrap{
+      position:absolute; inset:0;
+      display:none;
+      background: rgba(0,0,0,.55);
+      align-items:flex-end;
+      justify-content:center;
+      padding:16px;
+      z-index:50;
+    }
+    .modalWrap.show{display:flex}
+    .modal{
+      width:100%;
+      border-radius: 28px;
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(15,22,38,.92);
+      box-shadow: 0 22px 80px rgba(0,0,0,.55);
+      overflow:hidden;
+      max-height: 82%;
+      display:flex;
+      flex-direction:column;
+    }
+    .modalHeader{
+      padding:14px 14px;
+      border-bottom:1px solid rgba(255,255,255,.10);
+      display:flex; align-items:center; justify-content:space-between; gap:10px;
+      background: rgba(0,0,0,.14);
+    }
+    .modalHeader h3{margin:0; font-size:13px}
+    .modalBody{padding:14px; overflow:auto}
+    .closeX{
+      width:40px;height:40px;border-radius:14px;
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      color:var(--text); cursor:pointer;
+    }
+
+    .toast{
+      position:absolute;
+      left:50%;
+      bottom:106px;
+      transform: translateX(-50%);
+      width: calc(100% - 28px);
+      display:none;
+      gap:10px;
+      align-items:flex-start;
+      padding:12px 12px;
+      border-radius: 18px;
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(15,22,38,.92);
+      box-shadow: 0 18px 60px rgba(0,0,0,.55);
+      z-index:60;
+    }
+    .toast.show{display:flex}
+    .toast strong{display:block; font-size:12px}
+    .toast .meta{color:var(--muted); font-size:11px; line-height:1.35}
+    .toast .tbtn{margin-left:auto}
+
+    .divider{height:1px;background:rgba(255,255,255,.10); margin:12px 0}
+    .tiny{font-size:11px;color:var(--muted)}
+    .mono{font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;}
+
+    /* Leaflet container */
+    #leafletMap{
+      height: 320px;
+      border-radius: 20px;
+      border:1px solid rgba(255,255,255,.12);
+      overflow:hidden;
+    }
+    .locPill{
+      display:inline-flex; gap:8px; align-items:center;
+      padding:8px 10px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.18);
+      color: var(--muted);
+      font-size:11px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="phone" role="application" aria-label="PMT Mobile Prototype">
+    <div class="statusbar" aria-hidden="true">
+      <div class="pill-time" id="sbTime">00:00</div>
+      <div class="pill-icons">
+        <span class="dotIcon"></span><span class="dotIcon"></span><span class="dotIcon"></span>
+        <div class="battery"><div class="lvl" id="sbBatt"></div></div>
+      </div>
+    </div>
+
+    <div class="app">
+      <div class="topbar">
+        <div class="brand">
+          <div class="logo"><span>TM</span></div>
+          <div class="brandText">
+            <strong>PMT Mobile</strong>
+            <small id="userLine">Neautentificat • demo</small>
+          </div>
+        </div>
+        <div style="display:flex; gap:10px">
+          <button class="iconBtn" id="btnNotif" title="Notificări">🔔<span class="badge" id="notifBadge">1</span></button>
+          <button class="iconBtn" id="btnMenu" title="Meniu">☰</button>
+        </div>
+      </div>
+
+      <div class="main" id="main">
+        <!-- SCREEN: Welcome -->
+        <section class="screen active" id="scrWelcome">
+          <div class="card">
+            <div class="cardHeader">
+              <div>
+                <h2>Bun venit</h2>
+                <div class="sub">Interfață tip aplicație (iOS/Android)</div>
+              </div>
+              <span class="sub mono" id="envPill">ENV: DEMO</span>
+            </div>
+            <div class="cardBody">
+              <div class="row1">
+                <div class="kpi" style="border-radius:22px">
+                  <div class="lbl">Scop</div>
+                  <div class="val" style="font-size:14px">Sesizări cetățenești rapide + hartă reală</div>
+                  <div class="hint">wizard • istoric • notificări • marker-e pe Timișoara</div>
+                </div>
+                <div class="row">
+                  <div>
+                    <label>Nume</label>
+                    <input id="inName" placeholder="Ex: Horatiu Ciocoiu">
+                  </div>
+                  <div>
+                    <label>Email</label>
+                    <input id="inEmail" placeholder="exemplu@email.ro">
+                  </div>
+                </div>
+                <div class="row">
+                  <div>
+                    <label>Mod acces</label>
+                    <select id="inAccess">
+                      <option value="guest">Acces rapid (fără cont)</option>
+                      <option value="account">Cont (simulat)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label>Consimțământ GDPR</label>
+                    <select id="inGdpr">
+                      <option value="yes">Da (demo)</option>
+                      <option value="no">Nu</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="actions">
+                  <button class="btn ghost" id="btnLoadDemo">Încarcă date demo</button>
+                  <button class="btn primary" id="btnEnter">Intră în aplicație</button>
+                </div>
+
+                <div class="tiny">
+                  În demo, sesizările se salvează local (<span class="mono">localStorage</span>). Endpoint API este doar placeholder.
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SCREEN: Home -->
+        <section class="screen" id="scrHome">
+          <div class="card">
+            <div class="cardHeader">
+              <div>
+                <h2>Dashboard</h2>
+                <div class="sub">Rezumat + acces rapid</div>
+              </div>
+              <button class="btn blue" id="btnQuickNew">+ Sesizare</button>
+            </div>
+            <div class="cardBody">
+              <div class="kpis">
+                <div class="kpi">
+                  <div class="lbl">Total</div>
+                  <div class="val" id="kTotal">0</div>
+                  <div class="hint">toate statusurile</div>
+                </div>
+                <div class="kpi">
+                  <div class="lbl">În lucru</div>
+                  <div class="val" id="kProg">0</div>
+                  <div class="hint">în procesare</div>
+                </div>
+                <div class="kpi">
+                  <div class="lbl">Rezolvate</div>
+                  <div class="val" id="kDone">0</div>
+                  <div class="hint">închise</div>
+                </div>
+              </div>
+
+              <div class="divider"></div>
+
+              <div class="row1">
+                <div class="chipRow" id="homeChips">
+                  <div class="chip active" data-filter="all">Toate</div>
+                  <div class="chip" data-filter="open">Înregistrate</div>
+                  <div class="chip" data-filter="progress">În lucru</div>
+                  <div class="chip" data-filter="done">Rezolvate</div>
+                  <div class="chip" data-filter="rejected">Respinse</div>
+                </div>
+
+                <div style="margin-top:10px">
+                  <label>Caută</label>
+                  <input id="homeSearch" placeholder="Caută după ID / categorie / zonă..." />
+                </div>
+
+                <div class="list" id="homeList" style="margin-top:10px"></div>
+
+                <div class="help">
+                  Tip: apasă pe un tichet pentru detalii (status, feedback). Pe hartă apar marker-ele sesizărilor.
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SCREEN: New (Wizard) -->
+        <section class="screen" id="scrNew">
+          <div class="card">
+            <div class="cardHeader">
+              <div>
+                <h2>Sesizare nouă</h2>
+                <div class="sub" id="wizSub">Pasul 1/3 • categorie & locație</div>
+              </div>
+              <button class="btn ghost" id="btnWizReset">Reset</button>
+            </div>
+
+            <div class="cardBody">
+              <!-- Step 1 -->
+              <div id="step1">
+                <div class="row">
+                  <div>
+                    <label>Categorie</label>
+                    <select id="fCategory">
+                      <option value="Infrastructură">Infrastructură (gropi/trotuare)</option>
+                      <option value="Iluminat public">Iluminat public</option>
+                      <option value="Salubrizare">Salubrizare / deșeuri</option>
+                      <option value="Parcări / trafic">Parcări / trafic</option>
+                      <option value="Spații verzi">Spații verzi</option>
+                      <option value="Ordine publică">Ordine publică</option>
+                      <option value="Altele">Altele</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label>Prioritate</label>
+                    <select id="fPriority">
+                      <option value="Normală">Normală</option>
+                      <option value="Ridicată">Ridicată</option>
+                      <option value="Urgentă">Urgentă</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="row" style="margin-top:10px">
+                  <div>
+                    <label>Zonă / cartier</label>
+                    <input id="fArea" placeholder="Ex: Elisabetin / Fabric / Iosefin">
+                  </div>
+                  <div>
+                    <label>Adresă (opțional)</label>
+                    <input id="fAddr" placeholder="Stradă, nr., reper">
+                  </div>
+                </div>
+
+                <div class="row" style="margin-top:10px">
+                  <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap">
+                    <span class="locPill" id="locPill">📍 Locație: neselectată</span>
+                    <button class="btn blue" id="btnPickOnMap" type="button">Alege pe hartă</button>
+                  </div>
+                </div>
+
+                <div class="help">
+                  Selectezi locația prin „Alege pe hartă” (click pe hartă). La trimitere se pune marker automat.
+                </div>
+
+                <div class="actions">
+                  <button class="btn blue" id="btnStepNext1">Continuă</button>
+                </div>
+              </div>
+
+              <!-- Step 2 -->
+              <div id="step2" style="display:none">
+                <div class="row1">
+                  <div>
+                    <label>Descriere sesizare</label>
+                    <textarea id="fDetails" placeholder="Ce s-a întâmplat? Unde? Impact?"></textarea>
+                    <div class="help">Minim ~15 caractere pentru a evita sesizările goale.</div>
+                  </div>
+
+                  <div class="row">
+                    <div>
+                      <label>Telefon (opțional)</label>
+                      <input id="fPhone" placeholder="+40 7xx xxx xxx">
+                    </div>
+                    <div>
+                      <label>Anonim</label>
+                      <select id="fAnon">
+                        <option value="no">Nu</option>
+                        <option value="yes">Da (doar ID tichet)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="row">
+                    <div>
+                      <label>Foto (mock)</label>
+                      <input id="fPhoto" placeholder="Ex: IMG_1234.jpg (demo)">
+                      <div class="help">În web real: input type=file + upload.</div>
+                    </div>
+                    <div>
+                      <label>Canal</label>
+                      <select id="fChannel">
+                        <option value="Aplicație mobilă">Aplicație mobilă</option>
+                        <option value="Web">Web</option>
+                        <option value="Telefon">Telefon</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="actions">
+                    <button class="btn ghost" id="btnStepBack2">Înapoi</button>
+                    <button class="btn blue" id="btnStepNext2">Continuă</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Step 3 -->
+              <div id="step3" style="display:none">
+                <div class="kpi" style="border-radius:22px">
+                  <div class="lbl">Rezumat</div>
+                  <div class="val" style="font-size:14px" id="summaryLine">—</div>
+                  <div class="hint" id="summaryHint">—</div>
+                </div>
+
+                <div class="divider"></div>
+
+                <div class="row1">
+                  <div class="help">
+                    În demo, sesizarea se salvează local. Într-o implementare reală, se trimite prin API.
+                  </div>
+
+                  <div class="actions">
+                    <button class="btn ghost" id="btnStepBack3">Înapoi</button>
+                    <button class="btn primary" id="btnSubmit">Trimite sesizarea</button>
+                  </div>
+
+                  <div class="actions" style="justify-content:flex-start">
+                    <button class="btn" id="btnAutofill">Completează exemplu</button>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </section>
+
+        <!-- SCREEN: Map (REAL) -->
+        <section class="screen" id="scrMap">
+          <div class="card">
+            <div class="cardHeader">
+              <div>
+                <h2>Hartă sesizări</h2>
+                <div class="sub">OpenStreetMap • Leaflet • Timișoara</div>
+              </div>
+              <button class="btn ghost" id="btnMapRefresh" type="button">Refresh</button>
+            </div>
+
+            <div class="cardBody">
+              <div class="row1">
+                <div class="chipRow" id="mapChips">
+                  <div class="chip active" data-m="all">Toate</div>
+                  <div class="chip" data-m="Infrastructură">Infrastructură</div>
+                  <div class="chip" data-m="Iluminat public">Iluminat</div>
+                  <div class="chip" data-m="Salubrizare">Salubrizare</div>
+                  <div class="chip" data-m="Spații verzi">Spații verzi</div>
+                  <div class="chip" data-m="Parcări / trafic">Trafic</div>
+                </div>
+
+                <div style="margin-top:10px" id="leafletMap"></div>
+
+                <div class="help" style="margin-top:10px">
+                  Click pe hartă pentru a selecta locația unei sesizări noi. Click pe marker pentru detalii.
+                </div>
+
+                <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; justify-content:flex-end">
+                  <span class="locPill" id="mapPickPill">📍 Locație: neselectată</span>
+                  <button class="btn blue" id="btnUsePicked" type="button">Folosește locația</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SCREEN: Profile -->
+        <section class="screen" id="scrProfile">
+          <div class="card">
+            <div class="cardHeader">
+              <div>
+                <h2>Profil</h2>
+                <div class="sub">Date + preferințe</div>
+              </div>
+              <button class="btn ghost" id="btnLogout" type="button">Ieși</button>
+            </div>
+            <div class="cardBody">
+              <div class="kpi" style="border-radius:22px">
+                <div class="lbl">Utilizator</div>
+                <div class="val" style="font-size:14px" id="profName">—</div>
+                <div class="hint" id="profEmail">—</div>
+              </div>
+
+              <div class="divider"></div>
+
+              <div class="row">
+                <div>
+                  <label>Notificări</label>
+                  <select id="setNotif">
+                    <option value="on">Activ</option>
+                    <option value="off">Oprit</option>
+                  </select>
+                </div>
+                <div>
+                  <label>Limbă</label>
+                  <select id="setLang">
+                    <option value="ro">Română</option>
+                    <option value="en">English</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="row" style="margin-top:10px">
+                <div>
+                  <label>Export sesizări (JSON)</label>
+                  <button class="btn blue" id="btnExport" type="button" style="width:100%">Copiază în clipboard</button>
+<button class="btn good" id="btnExportCSV" type="button" style="width:100%; margin-top:8px">
+  Export CSV (Excel)
+</button>
+
+                </div>
+                <div>
+                  <label>Reset demo</label>
+                  <button class="btn" id="btnReset" type="button" style="width:100%">Șterge date</button>
+                </div>
+              </div>
+
+              <div class="help" style="margin-top:10px">
+                Într-o aplicație reală, setările ar fi sincronizate cu contul.
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Bottom navigation -->
+      <div class="nav">
+        <div class="navBar" role="tablist" aria-label="Navigație">
+          <button class="tab" data-go="scrHome" id="tabHome"><span class="ico">🏠</span>Acasă</button>
+          <button class="tab" data-go="scrNew" id="tabNew"><span class="ico">➕</span>Nou</button>
+          <button class="tab" data-go="scrMap" id="tabMap"><span class="ico">🗺️</span>Hartă</button>
+          <button class="tab" data-go="scrHome" id="tabHistory"><span class="ico">📋</span>Istoric</button>
+          <button class="tab" data-go="scrProfile" id="tabProfile"><span class="ico">👤</span>Profil</button>
+        </div>
+      </div>
+
+      <!-- Ticket details modal -->
+      <div class="modalWrap" id="modalWrap">
+        <div class="modal" role="dialog" aria-modal="true" aria-label="Detalii tichet">
+          <div class="modalHeader">
+            <h3 id="mTitle">Detalii</h3>
+            <button class="closeX" id="mClose" type="button">✕</button>
+          </div>
+          <div class="modalBody" id="mBody"></div>
+        </div>
+      </div>
+
+      <!-- Side menu modal -->
+      <div class="modalWrap" id="menuWrap">
+        <div class="modal">
+          <div class="modalHeader">
+            <h3>Meniu</h3>
+            <button class="closeX" id="menuClose" type="button">✕</button>
+          </div>
+          <div class="modalBody">
+            <div class="row1">
+              <button class="btn blue" id="goWelcome" type="button">Ecran start</button>
+              <button class="btn" id="goHome" type="button">Dashboard</button>
+              <button class="btn" id="goNew" type="button">Sesizare nouă</button>
+              <button class="btn" id="goMap" type="button">Hartă</button>
+              <button class="btn" id="goProfile" type="button">Profil</button>
+              <div class="divider"></div>
+              <div class="tiny">Demo localStorage • fără backend</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Notifications modal -->
+      <div class="modalWrap" id="notifWrap">
+        <div class="modal">
+          <div class="modalHeader">
+            <h3>Notificări</h3>
+            <button class="closeX" id="notifClose" type="button">✕</button>
+          </div>
+          <div class="modalBody" id="notifBody"></div>
+        </div>
+      </div>
+
+      <!-- Toast -->
+      <div class="toast" id="toast">
+        <div>
+          <strong id="tTitle">Notificare</strong>
+          <div class="meta" id="tBody">—</div>
+        </div>
+        <button class="btn tbtn" id="tClose" type="button">OK</button>
+      </div>
+    </div>
+
+    <div class="bezel" aria-hidden="true"></div>
+  </div>
+
+<script>
+/* =========================
+   CONFIG (placeholder)
+   ========================= */
+const API = { base: "https://api.pmt.ro/sesizari", enabled: false };
+
+/* =========================
+   Keys
+   ========================= */
+const KEY_TICKETS = "pmt_mobile_tickets_v3";
+const KEY_USER    = "pmt_mobile_user_v3";
+const KEY_SETTINGS= "pmt_mobile_settings_v3";
+const KEY_NOTIFS  = "pmt_mobile_notifs_v3";
+
+/* =========================
+   Helpers
+   ========================= */
+const $ = (id)=>document.getElementById(id);
+const pad = (n)=> String(n).padStart(2,"0");
+const fmt = (d)=> `${pad(d.getDate())}.${pad(d.getMonth()+1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const rid = ()=> `TM-${new Date().getFullYear()}-${Math.floor(100000 + Math.random()*900000)}`;
+
+function escapeHtml(s){
+  return String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+}
+function statusLabel(s){
+  return ({open:"Înregistrată", progress:"În lucru", done:"Rezolvată", rejected:"Respinsă"}[s] || "Înregistrată");
+}
+function statusClass(s){
+  return ({open:"s-open", progress:"s-progress", done:"s-done", rejected:"s-rejected"}[s] || "s-open");
+}
+
+/* =========================
+   Toast
+   ========================= */
+function toast(title, body){
+  $("tTitle").textContent = title;
+  $("tBody").textContent = body;
+  $("toast").classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(()=> $("toast").classList.remove("show"), 3200);
+}
+$("tClose").addEventListener("click", ()=> $("toast").classList.remove("show"));
+
+/* =========================
+   State
+   ========================= */
+const state = {
+  user: null,
+  settings: { notif:"on", lang:"ro" },
+  tickets: [],
+  notifs: [],
+  ui: { filter:"all", mapCat:"all" },
+  picked: { lat:null, lng:null } // locație selectată pe hartă
+};
+
+function save(){
+  localStorage.setItem(KEY_TICKETS, JSON.stringify(state.tickets));
+  localStorage.setItem(KEY_USER, JSON.stringify(state.user));
+  localStorage.setItem(KEY_SETTINGS, JSON.stringify(state.settings));
+  localStorage.setItem(KEY_NOTIFS, JSON.stringify(state.notifs));
+}
+function load(){
+  try{
+    state.tickets = JSON.parse(localStorage.getItem(KEY_TICKETS) || "[]");
+    state.user = JSON.parse(localStorage.getItem(KEY_USER) || "null");
+    state.settings = JSON.parse(localStorage.getItem(KEY_SETTINGS) || '{"notif":"on","lang":"ro"}');
+    state.notifs = JSON.parse(localStorage.getItem(KEY_NOTIFS) || "[]");
+  }catch{
+    state.tickets=[]; state.user=null; state.settings={notif:"on", lang:"ro"}; state.notifs=[];
+  }
+}
+
+/* =========================
+   Navigation
+   ========================= */
+const screens = ["scrWelcome","scrHome","scrNew","scrMap","scrProfile"];
+
+function setActiveTab(screenId){
+  document.querySelectorAll(".tab").forEach(t=>{
+    t.classList.toggle("active", t.dataset.go === screenId);
+  });
+  if(screenId==="scrHome"){
+    $("tabHome").classList.add("active");
+  }
+}
+
+function go(screenId){
+  screens.forEach(id => $(id).classList.toggle("active", id===screenId));
+  setActiveTab(screenId);
+  $("main").scrollTop = 0;
+  renderAll();
+
+  // Leaflet: după ce ecranul devine vizibil
+  if(screenId==="scrMap"){
+    setTimeout(() => {
+      initLeaflet();
+      if(_map) _map.invalidateSize();
+      renderLeafletMarkers();
+    }, 180);
+  }
+}
+
+/* =========================
+   Modals
+   ========================= */
+function showModal(html, title){
+  $("mTitle").textContent = title || "Detalii";
+  $("mBody").innerHTML = html;
+  $("modalWrap").classList.add("show");
+}
+function closeModal(){ $("modalWrap").classList.remove("show"); }
+$("mClose").addEventListener("click", closeModal);
+$("modalWrap").addEventListener("click", (e)=>{ if(e.target.id==="modalWrap") closeModal(); });
+
+function showMenu(on){ $("menuWrap").classList.toggle("show", !!on); }
+$("btnMenu").addEventListener("click", ()=> showMenu(true));
+$("menuClose").addEventListener("click", ()=> showMenu(false));
+$("menuWrap").addEventListener("click", (e)=>{ if(e.target.id==="menuWrap") showMenu(false); });
+
+function showNotifs(on){ $("notifWrap").classList.toggle("show", !!on); }
+$("btnNotif").addEventListener("click", ()=> showNotifs(true));
+$("notifClose").addEventListener("click", ()=> showNotifs(false));
+$("notifWrap").addEventListener("click", (e)=>{ if(e.target.id==="notifWrap") showNotifs(false); });
+
+$("goWelcome").addEventListener("click", ()=>{ showMenu(false); go("scrWelcome"); });
+$("goHome").addEventListener("click", ()=>{ showMenu(false); go("scrHome"); });
+$("goNew").addEventListener("click", ()=>{ showMenu(false); go("scrNew"); });
+$("goMap").addEventListener("click", ()=>{ showMenu(false); go("scrMap"); });
+$("goProfile").addEventListener("click", ()=>{ showMenu(false); go("scrProfile"); });
+
+/* =========================
+   Notifications
+   ========================= */
+function pushNotif(title, body){
+  const n = {
+    id: "N-" + Math.floor(Math.random()*1e9),
+    title, body,
+    at: Date.now(),
+    when: fmt(new Date()),
+    read: false
+  };
+  state.notifs.unshift(n);
+}
+
+/* =========================
+   Rendering
+   ========================= */
+function renderTop(){
+  $("envPill").textContent = API.enabled ? "ENV: API+DEMO" : "ENV: DEMO";
+  $("userLine").textContent = state.user
+    ? `${state.user.name || "Cetățean"} • ${state.user.access === "guest" ? "guest" : "cont"}`
+    : "Neautentificat • demo";
+
+  $("profName").textContent = state.user ? (state.user.name || "Cetățean") : "—";
+  $("profEmail").textContent = state.user ? (state.user.email || "—") : "—";
+
+  $("setNotif").value = state.settings.notif || "on";
+  $("setLang").value = state.settings.lang || "ro";
+
+  const unread = state.notifs.filter(n=>!n.read).length;
+  $("notifBadge").style.display = unread ? "inline-block" : "none";
+  $("notifBadge").textContent = String(unread);
+
+  // pills location
+  const hasPick = (state.picked.lat && state.picked.lng);
+  $("mapPickPill").textContent = hasPick
+    ? `📍 Locație: ${state.picked.lat.toFixed(5)}, ${state.picked.lng.toFixed(5)}`
+    : "📍 Locație: neselectată";
+  $("locPill").textContent = hasPick
+    ? `📍 Locație: selectată (${state.picked.lat.toFixed(5)}, ${state.picked.lng.toFixed(5)})`
+    : "📍 Locație: neselectată";
+}
+
+function renderKPIs(){
+  const total = state.tickets.length;
+  const prog = state.tickets.filter(t=>t.status==="progress").length;
+  const done = state.tickets.filter(t=>t.status==="done").length;
+  $("kTotal").textContent = total;
+  $("kProg").textContent = prog;
+  $("kDone").textContent = done;
+}
+
+function applyHomeFilter(list){
+  const q = $("homeSearch").value.trim().toLowerCase();
+  const f = state.ui.filter;
+  return list.filter(t=>{
+    const matchF = (f==="all") || t.status===f;
+    const hay = `${t.id} ${t.category} ${t.area} ${t.address} ${t.details}`.toLowerCase();
+    const matchQ = !q || hay.includes(q);
+    return matchF && matchQ;
+  }).sort((a,b)=> b.updatedAt - a.updatedAt);
+}
+
+function renderHomeList(){
+  const filtered = applyHomeFilter(state.tickets);
+  const el = $("homeList");
+  if(!filtered.length){
+    el.innerHTML = `<div class="kpi" style="border-radius:22px">
+      <div class="lbl">Nu există sesizări</div>
+      <div class="val" style="font-size:14px">Apasă “Nou” ca să trimiți prima sesizare.</div>
+      <div class="hint">Poți și “Încarcă date demo” din ecranul de start.</div>
+    </div>`;
+    return;
+  }
+
+  el.innerHTML = filtered.slice(0,10).map(t=>`
+    <div class="ticket" data-id="${t.id}">
+      <div class="ticketTop">
+        <div>
+          <strong>${t.id}</strong>
+          <div class="ticketMeta">${t.category} • ${t.area || "-"} • ${t.priority || "Normală"}</div>
+        </div>
+        <div class="status ${statusClass(t.status)}"><span class="dot"></span>${statusLabel(t.status)}</div>
+      </div>
+      <div class="ticketMeta" style="margin-top:8px">
+        ${(t.details||"").slice(0,90)}${(t.details||"").length>90 ? "…" : ""}<br>
+        <span class="tiny">Actualizat: ${t.updatedLabel}</span>
+      </div>
+    </div>
+  `).join("");
+
+  el.querySelectorAll(".ticket").forEach(card=>{
+    card.addEventListener("click", ()=> openTicket(card.dataset.id));
+  });
+}
+
+function renderNotifs(){
+  const box = $("notifBody");
+  if(!state.notifs.length){
+    box.innerHTML = `<div class="kpi" style="border-radius:22px">
+      <div class="lbl">Nicio notificare</div>
+      <div class="val" style="font-size:14px">Când statusul se schimbă, apare aici.</div>
+      <div class="hint">În demo, statusurile se pot schimba din detalii tichet.</div>
+    </div>`;
+    return;
+  }
+
+  box.innerHTML = state.notifs.slice().sort((a,b)=>b.at-a.at).map(n=>`
+    <div class="ticket" style="cursor:default">
+      <div class="ticketTop">
+        <div>
+          <strong>${escapeHtml(n.title)}</strong>
+          <div class="ticketMeta">${escapeHtml(n.body)}</div>
+        </div>
+        <div class="status ${n.read ? "" : "s-open"}">
+          <span class="dot"></span>${n.read ? "Citit" : "Nou"}
+        </div>
+      </div>
+      <div class="ticketMeta"><span class="tiny">${n.when}</span></div>
+      <div class="actions" style="justify-content:flex-start">
+        ${n.read ? "" : `<button class="btn" data-mark="${n.id}" type="button">Marchează citit</button>`}
+      </div>
+    </div>
+  `).join("");
+
+  box.querySelectorAll("[data-mark]").forEach(b=>{
+    b.addEventListener("click", ()=>{
+      const id = b.dataset.mark;
+      const n = state.notifs.find(x=>x.id===id);
+      if(n){ n.read = true; save(); renderAll(); }
+    });
+  });
+}
+
+function renderWizardSummary(){
+  const cat = $("fCategory").value;
+  const pr = $("fPriority").value;
+  const area = $("fArea").value.trim();
+  const addr = $("fAddr").value.trim();
+  const det = $("fDetails").value.trim();
+  const hasPick = (state.picked.lat && state.picked.lng);
+
+  $("summaryLine").textContent = `${cat} • ${area || "—"} • ${pr}`;
+  $("summaryHint").textContent =
+    `${addr ? ("Adresă: " + addr + " • ") : ""}` +
+    `${det ? det.slice(0,80)+(det.length>80?"…":"") : "—"}` +
+    `${hasPick ? (" • 📍 " + state.picked.lat.toFixed(5) + ", " + state.picked.lng.toFixed(5)) : " • 📍 locație neselectată"}`;
+}
+
+function renderAll(){
+  renderTop();
+  if(state.user){
+    renderKPIs();
+    renderHomeList();
+    renderNotifs();
+  }
+}
+
+/* =========================
+   Wizard controls
+   ========================= */
+let wizStep = 1;
+function setStep(n){
+  wizStep = n;
+  $("step1").style.display = (n===1) ? "" : "none";
+  $("step2").style.display = (n===2) ? "" : "none";
+  $("step3").style.display = (n===3) ? "" : "none";
+  $("wizSub").textContent =
+    n===1 ? "Pasul 1/3 • categorie & locație" :
+    n===2 ? "Pasul 2/3 • descriere & contact" :
+            "Pasul 3/3 • verificare & trimitere";
+  if(n===3) renderWizardSummary();
+}
+
+/* =========================
+   Ticket details
+   ========================= */
+function openTicket(id){
+  const t = state.tickets.find(x=>x.id===id);
+  if(!t) return;
+
+  const loc = (t.lat && t.lng) ? `${t.lat.toFixed(5)}, ${t.lng.toFixed(5)}` : "—";
+  const html = `
+    <div class="kpi" style="border-radius:22px">
+      <div class="lbl">Tichet</div>
+      <div class="val" style="font-size:14px">${escapeHtml(t.id)}</div>
+      <div class="hint">${escapeHtml(t.category)} • ${escapeHtml(t.area || "-")} • ${escapeHtml(t.priority || "Normală")}</div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="row1">
+      <div>
+        <div class="tiny">Status curent</div>
+        <div class="status ${statusClass(t.status)}" style="margin-top:8px"><span class="dot"></span>${statusLabel(t.status)}</div>
+        <div class="help">Creat: ${t.createdLabel}<br>Ultima actualizare: ${t.updatedLabel}<br>Locație: ${loc}</div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div>
+        <div class="tiny">Descriere</div>
+        <div class="help" style="margin-top:6px">${escapeHtml(t.details || "—")}</div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="row">
+        <div>
+          <label>Schimbă status (demo)</label>
+          <select id="mStatus">
+            <option value="open" ${t.status==="open"?"selected":""}>Înregistrată</option>
+            <option value="progress" ${t.status==="progress"?"selected":""}>În lucru</option>
+            <option value="done" ${t.status==="done"?"selected":""}>Rezolvată</option>
+            <option value="rejected" ${t.status==="rejected"?"selected":""}>Respinsă</option>
+          </select>
+        </div>
+        <div>
+          <label>Acțiune</label>
+          <button class="btn good" id="mSave" type="button" style="width:100%">Salvează</button>
+        </div>
+      </div>
+
+      <div class="row1">
+        <label>Feedback (demo)</label>
+        <textarea id="mFeedback" placeholder="Ex: Mulțumesc, s-a rezolvat." style="min-height:90px">${escapeHtml(t.feedback || "")}</textarea>
+        <div class="actions">
+          <button class="btn blue" id="mCopy" type="button">Copiază ID</button>
+          <button class="btn" id="mClose2" type="button">Închide</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  showModal(html, "Detalii tichet");
+
+  $("mClose2").addEventListener("click", closeModal);
+  $("mCopy").addEventListener("click", async ()=>{
+    try{ await navigator.clipboard.writeText(t.id); toast("Copiat", "ID tichet copiat în clipboard."); }
+    catch{ toast("Nu se poate copia", "Clipboard indisponibil în acest context."); }
+  });
+
+  $("mSave").addEventListener("click", ()=>{
+    const ns = $("mStatus").value;
+    t.status = ns;
+    t.feedback = $("mFeedback").value;
+    t.updatedAt = Date.now();
+    t.updatedLabel = fmt(new Date());
+
+    pushNotif(`Status actualizat • ${t.id}`, `Sesizarea este acum: ${statusLabel(ns)}.`);
+    save();
+    renderAll();
+    renderLeafletMarkers(); // update map
+    toast("Salvat", `Status: ${statusLabel(ns)}.`);
+    closeModal();
+  });
+}
+
+/* =========================
+   Leaflet map (REAL)
+   ========================= */
+let _map = null;
+let _layer = null;
+let _pickedMarker = null;
+
+function initLeaflet(){
+  if(_map) return;
+  const el = $("leafletMap");
+  if(!el) return;
+  if(!window.L) return;
+
+  // Centru Timișoara
+  _map = L.map("leafletMap").setView([45.7489, 21.2087], 13);
+
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: "© OpenStreetMap contributors"
+  }).addTo(_map);
+
+  _layer = L.layerGroup().addTo(_map);
+
+  // Click = selectare locație
+  _map.on("click", (e)=>{
+    state.picked.lat = e.latlng.lat;
+    state.picked.lng = e.latlng.lng;
+    save();
+    renderTop();
+
+    if(_pickedMarker) _layer.removeLayer(_pickedMarker);
+    _pickedMarker = L.marker([state.picked.lat, state.picked.lng]).addTo(_layer);
+    _pickedMarker.bindPopup("Locație selectată pentru sesizare").openPopup();
+  });
+}
+
+function renderLeafletMarkers(){
+  if(!_map || !_layer) return;
+
+  // păstrăm marker-ul de selecție, dar refacem marker-ele de sesizări
+  const keepPicked = _pickedMarker;
+  _layer.clearLayers();
+  if(keepPicked && state.picked.lat && state.picked.lng){
+    _pickedMarker = L.marker([state.picked.lat, state.picked.lng]).addTo(_layer);
+    _pickedMarker.bindPopup("Locație selectată pentru sesizare");
+  }else{
+    _pickedMarker = null;
+  }
+
+  const cat = state.ui.mapCat || "all";
+  state.tickets
+    .filter(t => cat==="all" || t.category===cat)
+    .forEach(t=>{
+      if(!t.lat || !t.lng) return;
+      const m = L.marker([t.lat, t.lng]).addTo(_layer);
+      m.bindPopup(`<strong>${escapeHtml(t.id)}</strong><br>${escapeHtml(t.category)}<br>${escapeHtml(t.area||"-")}<br><em>${statusLabel(t.status)}</em>`);
+      m.on("click", ()=> openTicket(t.id));
+    });
+}
+
+/* =========================
+   Events (UI)
+   ========================= */
+document.querySelectorAll(".tab").forEach(btn=>{
+  btn.addEventListener("click", ()=>{
+    const target = btn.dataset.go;
+    if(!state.user && target!=="scrWelcome"){
+      toast("Autentificare necesară", "Intră mai întâi în aplicație.");
+      go("scrWelcome");
+      return;
+    }
+    // Istoric -> Home
+    if(btn.id==="tabHistory"){ go("scrHome"); return; }
+    go(target);
+  });
+});
+
+$("homeChips").querySelectorAll(".chip").forEach(c=>{
+  c.addEventListener("click", ()=>{
+    $("homeChips").querySelectorAll(".chip").forEach(x=>x.classList.remove("active"));
+    c.classList.add("active");
+    state.ui.filter = c.dataset.filter;
+    renderHomeList();
+  });
+});
+$("homeSearch").addEventListener("input", renderHomeList);
+
+$("mapChips").querySelectorAll(".chip").forEach(c=>{
+  c.addEventListener("click", ()=>{
+    $("mapChips").querySelectorAll(".chip").forEach(x=>x.classList.remove("active"));
+    c.classList.add("active");
+    state.ui.mapCat = c.dataset.m;
+    save();
+    renderLeafletMarkers();
+  });
+});
+$("btnMapRefresh").addEventListener("click", ()=>{
+  toast("Refresh", "Harta a fost reîmprospătată.");
+  renderLeafletMarkers();
+});
+
+$("btnUsePicked").addEventListener("click", ()=>{
+  const hasPick = state.picked.lat && state.picked.lng;
+  if(!hasPick){
+    toast("Lipsă locație", "Dă click pe hartă ca să alegi locația.");
+    return;
+  }
+  toast("Locație setată", "Locația selectată va fi folosită la următoarea sesizare.");
+  // te întoarcem la formular pentru flow-ul de utilizare
+  go("scrNew");
+  setStep(1);
+});
+
+$("btnPickOnMap").addEventListener("click", ()=>{
+  go("scrMap");
+});
+
+$("btnQuickNew").addEventListener("click", ()=>{ go("scrNew"); setStep(1); });
+
+$("btnWizReset").addEventListener("click", ()=>{
+  $("fCategory").value = "Infrastructură";
+  $("fPriority").value = "Normală";
+  $("fArea").value = "";
+  $("fAddr").value = "";
+  $("fDetails").value = "";
+  $("fPhone").value = "";
+  $("fAnon").value = "no";
+  $("fPhoto").value = "";
+  $("fChannel").value = "Aplicație mobilă";
+  setStep(1);
+  toast("Reset", "Formularul a fost resetat.");
+});
+
+$("btnStepNext1").addEventListener("click", ()=>{
+  if(!$("fArea").value.trim()){
+    toast("Lipsește zona", "Completează zona/cartierul.");
+    return;
+  }
+  setStep(2);
+});
+$("btnStepBack2").addEventListener("click", ()=> setStep(1));
+$("btnStepNext2").addEventListener("click", ()=>{
+  const d = $("fDetails").value.trim();
+  if(d.length < 15){
+    toast("Descriere prea scurtă", "Scrie mai multe detalii (minim ~15 caractere).");
+    return;
+  }
+  setStep(3);
+});
+$("btnStepBack3").addEventListener("click", ()=> setStep(2));
+
+$("btnAutofill").addEventListener("click", ()=>{
+  $("fCategory").value = "Infrastructură";
+  $("fPriority").value = "Ridicată";
+  $("fArea").value = "Girocului";
+  $("fAddr").value = "Str. Exemplu nr. 10 (lângă stație)";
+  $("fDetails").value = "Groapă mare în carosabil, risc de avarii. Se formează bălți și mașinile frânează brusc.";
+  $("fPhone").value = "+40 7xx xxx xxx";
+  $("fAnon").value = "no";
+  $("fPhoto").value = "IMG_1024.jpg";
+  $("fChannel").value = "Aplicație mobilă";
+  toast("Exemplu", "Am completat un exemplu. Continuă pașii.");
+});
+
+$("btnSubmit").addEventListener("click", ()=>{
+  // dacă nu ai selectat locația, punem una demo în Timișoara (ca să apară marker)
+  let lat = state.picked.lat;
+  let lng = state.picked.lng;
+  if(!lat || !lng){
+    lat = 45.7489 + (Math.random() - 0.5) * 0.06;
+    lng = 21.2087 + (Math.random() - 0.5) * 0.06;
+    toast("Locație demo", "Nu ai selectat locație pe hartă. Am folosit o poziție demo în Timișoara.");
+  }
+
+  const ticket = {
+    id: rid(),
+    category: $("fCategory").value,
+    priority: $("fPriority").value,
+    area: $("fArea").value.trim(),
+    address: $("fAddr").value.trim(),
+    details: $("fDetails").value.trim(),
+    phone: $("fPhone").value.trim(),
+    anonymous: $("fAnon").value === "yes",
+    photo: $("fPhoto").value.trim(),
+    channel: $("fChannel").value,
+    status: "open",
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+    createdLabel: fmt(new Date()),
+    updatedLabel: fmt(new Date()),
+    feedback: "",
+    lat,
+    lng
+  };
+
+  state.tickets.unshift(ticket);
+  pushNotif(`Sesizare înregistrată • ${ticket.id}`, "A fost salvată local (demo).");
+  save();
+  renderAll();
+  renderLeafletMarkers();
+
+  toast("Trimis", `Tichet: ${ticket.id}`);
+  setStep(1);
+  go("scrHome");
+});
+
+$("btnEnter").addEventListener("click", ()=>{
+  if($("inGdpr").value === "no"){
+    toast("Nu se poate continua", "Pentru demo, selectează acord GDPR.");
+    return;
+  }
+  state.user = {
+    name: $("inName").value.trim() || "Cetățean",
+    email: $("inEmail").value.trim() || "",
+    access: $("inAccess").value
+  };
+  save();
+  toast("Bine ai venit", "Ai intrat în aplicație.");
+  go("scrHome");
+});
+
+$("btnLoadDemo").addEventListener("click", ()=>{
+  if(state.tickets.length){
+    toast("Există deja date", "Folosește Reset demo din Profil dacă vrei să reîncarci.");
+    return;
+  }
+  const mk = (daysAgo, status, cat, area, det, lat, lng)=>{
+    const d = new Date(Date.now() - daysAgo*24*3600*1000);
+    return {
+      id: rid(),
+      category: cat,
+      priority: daysAgo < 5 ? "Ridicată" : "Normală",
+      area,
+      address: "",
+      details: det,
+      phone:"",
+      anonymous:false,
+      photo:"",
+      channel:"Aplicație mobilă",
+      status,
+      createdAt: d.getTime(),
+      updatedAt: d.getTime() + 2*3600*1000,
+      createdLabel: fmt(d),
+      updatedLabel: fmt(new Date(d.getTime() + 2*3600*1000)),
+      feedback:"",
+      lat, lng
+    };
+  };
+
+  state.tickets = [
+    mk(2,"progress","Iluminat public","Iosefin","Stâlp iluminat nefuncțional pe alee; zonă întunecată seara.", 45.7474, 21.2067),
+    mk(6,"open","Salubrizare","Fabric","Containere pline; deșeuri depozitate lângă punctul de colectare.", 45.7592, 21.2380),
+    mk(14,"done","Infrastructură","Elisabetin","Trotuar degradat; denivelări; risc de accidentare pentru pietoni.", 45.7424, 21.2252)
+  ];
+  pushNotif("Date demo încărcate", "Ai 3 sesizări exemplu pentru prezentare (cu marker-e pe hartă).");
+  save();
+  renderAll();
+  toast("Demo", "Am încărcat date demo.");
+});
+
+$("btnLogout").addEventListener("click", ()=>{
+  state.user = null;
+  save();
+  toast("Deconectat", "Ai ieșit din aplicație.");
+  go("scrWelcome");
+});
+
+$("btnReset").addEventListener("click", ()=>{
+  localStorage.removeItem(KEY_TICKETS);
+  localStorage.removeItem(KEY_USER);
+  localStorage.removeItem(KEY_SETTINGS);
+  localStorage.removeItem(KEY_NOTIFS);
+  state.user=null; state.tickets=[]; state.notifs=[]; state.settings={notif:"on", lang:"ro"};
+  state.picked={lat:null,lng:null};
+  save();
+  toast("Reset", "Datele demo au fost șterse.");
+  go("scrWelcome");
+});
+
+$("btnExport").addEventListener("click", async ()=>{
+  const data = JSON.stringify(state.tickets, null, 2);
+  try{
+    await navigator.clipboard.writeText(data);
+    toast("Export", "JSON copiat în clipboard.");
+  }catch{
+    toast("Export", "Clipboard indisponibil. Copiază manual din localStorage.");
+  }
+});
+
+$("setNotif").addEventListener("change", ()=>{
+  state.settings.notif = $("setNotif").value;
+  save();
+  toast("Setări", "Preferințele au fost salvate.");
+});
+$("setLang").addEventListener("change", ()=>{
+  state.settings.lang = $("setLang").value;
+  save();
+  toast("Setări", "Preferințele au fost salvate.");
+});
+function exportCSV(){
+  if(!state.tickets.length){
+    toast("Export CSV", "Nu există sesizări de exportat.");
+    return;
+  }
+
+  const headers = [
+    "ID",
+    "Categorie",
+    "Status",
+    "Prioritate",
+    "Zonă",
+    "Adresă",
+    "Descriere",
+    "Latitudine",
+    "Longitudine",
+    "Creat la",
+    "Actualizat la"
+  ];
+
+  const rows = state.tickets.map(t => [
+    t.id,
+    t.category,
+    statusLabel(t.status),
+    t.priority,
+    t.area,
+    t.address,
+    (t.details || "").replaceAll('"','""'),
+    t.lat || "",
+    t.lng || "",
+    t.createdLabel,
+    t.updatedLabel
+  ]);
+
+  let csv = headers.join(",") + "\n";
+  rows.forEach(r=>{
+    csv += r.map(v => `"${v ?? ""}"`).join(",") + "\n";
+  });
+
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `sesizari_timisoara_${new Date().toISOString().slice(0,10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+
+  toast("Export CSV", "Fișier CSV descărcat.");
+}
+
+/* =========================
+   Statusbar time/battery
+   ========================= */
+function tickStatusbar(){
+  const d = new Date();
+  $("sbTime").textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const pct = 35 + Math.floor((Math.sin(Date.now()/90000)+1)*30);
+  $("sbBatt").style.width = pct + "%";
+}
+setInterval(tickStatusbar, 1000);
+tickStatusbar();
+
+/* =========================
+   Boot
+   ========================= */
+load();
+renderAll();
+setStep(1);
+
+// pornire
+if(state.user){
+  go("scrHome");
+}else{
+  go("scrWelcome");
+}
+</script>
+</body>
+</html>
